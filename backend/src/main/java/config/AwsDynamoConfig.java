@@ -11,13 +11,12 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 @Configuration
 public class AwsDynamoConfig {
 
-    @Value("${aws.region}")
-    private String region;
+
 
     @Bean
-    public DynamoDbClient dynamoDbClient() {
+    public DynamoDbClient dynamoDbClient(AwsProperties aws) {
         return DynamoDbClient.builder()
-                .region(Region.of(region))
+                .region(Region.of(aws.region()))
                 .credentialsProvider(DefaultCredentialsProvider.create())
                 .build();
     }

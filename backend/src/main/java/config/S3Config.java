@@ -10,14 +10,10 @@ import software.amazon.awssdk.services.s3.S3Client;
 public class S3Config {
 
 
-    @Value("${aws.region}")
-    private String region;
-
-
-    @Bean(destroyMethod = "close")
-    S3Client s3Client() {
+    @Bean
+    S3Client s3Client(AwsProperties aws) {
         return S3Client.builder()
-                .region(Region.of(region))
+                .region(Region.of(aws.region()))
                 .build();
     }
 }

@@ -1,37 +1,60 @@
-package repository;
+package dev.awspersonal.batch.repository;
 
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import dev.awspersonal.batch.config.AwsProperties;
+import dev.awspersonal.batch.model.FileMetadata;
+import dev.awspersonal.batch.model.StatoSync;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
+import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
+import software.amazon.awssdk.enhanced.dynamodb.Expression;
+import software.amazon.awssdk.enhanced.dynamodb.Key;
+import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 
-import java.util.Map;
+import java.time.Instant;
+import java.util.Optional;
 
+@Slf4j
 @Repository
 public class MetadataRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(MetadataRepository.class);
+    private final DynamoDbTable<FileMetadata> table;
 
-    private final DynamoDbClient dynamo;
-    private final String table;
-
-    public MetadataRepository(DynamoDbClient dynamo, @Value("${aws.dynamodb.table}") String table) {
-        this.dynamo = dynamo;
-        this.table = table;
+    public MetadataRepository(DynamoDbEnhancedClient enhancedClient, AwsProperties aws) {
+        this.table = enhancedClient.table(aws.dynamodb().table(), TableSchema.fromBean(FileMetadata.class));
     }
 
-    /** Imposta StatoSync sulla riga con chiave NomeFile = fileName. */
-    public void updateStatoSync(String fileName, String stato) {
-        dynamo.updateItem(UpdateItemRequest.builder()
-                .tableName(table)
-                .key(Map.of("NomeFile", AttributeValue.fromS(fileName)))
-                .updateExpression("SET StatoSync = :s")
-                .expressionAttributeValues(Map.of(":s", AttributeValue.fromS(stato)))
-                .build());
-        log.info("StatoSync = {} per {}", stato, fileName);
+    public Optional<FileMetadata> findByKey(String fileKey) {
+        return Optional.ofNullable(table.getItem(Key.builder().partitionValue(fileKey).build()));
+    }
+
+    /**
+     * Aggiorna solo i campi di esito, lasciando intatti quelli scritti dalla Lambda.
+     * Non crea righe nuove: se la riga non esiste (metadati mai arrivati) restituisce false.
+     */
+    public boolean updateEsitoSync(String fileKey, StatoSync stato, String errore, String outputKey) {
+        FileMetadata update = new FileMetadata();
+        update.setFileKey(fileKey);
+        update.setStatoSync(stato.name());
+        update.setErroreSync(errore);
+        update.setOutputKey(outputKey);
+        update.setUpdatedAt(Instant.now().toString());
+
+        try {
+            table.updateItem(UpdateItemEnhancedRequest.builder(FileMetadata.class)
+                    .item(update)
+                    .ignoreNulls(true)   // i campi null non sovrascrivono quelli esistenti
+                    .conditionExpression(Expression.builder()
+                            .expression("attribute_exists(fileKey)")
+                            .build())
+                    .build());
+            log.info("DynamoDB: statoSync = {} per {}", stato, fileKey);
+            return true;
+        } catch (ConditionalCheckFailedException e) {
+            log.warn("DynamoDB: nessuna riga per {}, esito {} non registrato", fileKey, stato);
+            return false;
+        }
     }
 }
