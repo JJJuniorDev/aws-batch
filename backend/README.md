@@ -22,7 +22,7 @@ Lancio: `java -jar processor-job.jar syncJob` (exit code 0 = ok, 1 = fallito, 2 
 | `BatchApplication` | Avvio: sceglie il job dall'argomento |
 | `config` | `AwsProperties`, `BatchProperties` (application.yml tipizzato), client S3 e DynamoDB |
 | `constants` | Nomi job, chiavi dell'ExecutionContext, cartelle locali |
-| `job.sync` | `SyncJobConfiguration` (job + step), `SyncSteps`, `tasklet/` (un tasklet per step) |
+| `aws.sync` | `SyncJobConfiguration` (job + step), `SyncSteps`, `tasklet/` (un tasklet per step) |
 | `listener` | `JobLogListener`: batchId nei log, esito e durata |
 | `model` | `FileMetadata` (riga DynamoDB), `TipoFile`, `StatoSync` |
 | `repository` | `MetadataRepository` (DynamoDB) |

@@ -1,0 +1,15 @@
+target/
+.idea/
+*.iml
+.DS_Store
+
+# Credenziali e chiavi: mai su GitHub
+*.pem
+.aws/
+.env
+*.env
+
+# Terraform (step futuri)
+.terraform/
+*.tfstate
+*.tfstate.*
